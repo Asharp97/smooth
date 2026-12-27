@@ -105,6 +105,11 @@ You can also use *Settings → Bar → Tray icons*. Choose *Pin all* or *Hide al
 or adjust individual switches. Smooth remembers pins for apps that are closed.
 Drag the group to move it. When space runs out, select the count to see the rest in quick settings.
 
+Enable *Awqat Salaat WinUI* under *Settings → Bar → Islands* for a left-edge prayer bubble.
+It reads the Windows Store app's cached times locally and shows the next prayer and minutes remaining.
+Click it for the schedule, including Shuruq. After Isha it shows the next day when available.
+Keep Awqat running to refresh its cache. Manual time adjustments outside the cached schedule are not applied.
+
 ## Your taskbar always comes back
 
 Replacing a part of the system is only acceptable if it can never leave you without one.

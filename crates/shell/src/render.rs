@@ -88,6 +88,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "awqat" | "awqat-bar" => {
+            st.now = os::util::local_now();
+            st.prayers = crate::awqat::load().unwrap_or_default();
+            if name == "awqat-bar" {
+                st.cfg.bar.order = vec![Island::Awqat, Island::Memory, Island::Cpu, Island::Apps, Island::Pill, Island::Status, Island::ShowDesktop];
+                return Some(vec![]);
+            }
+            What::Widget(Island::Awqat)
+        }
         "home" => What::Home,
         "month" => {
             st.month = true;

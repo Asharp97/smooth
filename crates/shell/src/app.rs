@@ -547,6 +547,9 @@ impl App {
         match t {
             Tick::Minute => {
                 self.st.now = util::local_now();
+                if self.st.cfg.bar.order.contains(&Island::Awqat) {
+                    jobs::prayers(&self.link);
+                }
                 self.dirty |= topic::CLOCK | topic::AGENDA;
                 self.power();
                 self.screen_time();
@@ -1108,6 +1111,10 @@ impl App {
                     crate::search::sort(&mut st.results);
                     self.dirty |= topic::SEARCH;
                 }
+            }
+            Msg::Prayers(times) => {
+                st.prayers = times;
+                self.dirty |= topic::CLOCK;
             }
             Msg::Weather(w) => match w {
                 Some(w) => {
@@ -2193,6 +2200,9 @@ impl App {
         }
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
+        }
+        if now.bar.order.contains(&Island::Awqat) && !was.bar.order.contains(&Island::Awqat) {
+            jobs::prayers(&self.link);
         }
         if (was.bar.order != now.bar.order || was.bar.disk != now.bar.disk) && now.bar.order.contains(&Island::Disk) {
             self.later(Tick::Stats, 0);

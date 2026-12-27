@@ -53,6 +53,7 @@ pub enum Msg {
     Recent(Vec<(String, String)>),
     Files(String, Vec<os::files::Hit>),
     Weather(Option<Weather>),
+    Prayers(Vec<crate::awqat::Prayer>),
     Towns(Vec<Town>),
     Events(Vec<Event>),
     Github(Vec<(Date, u8, u32)>),
@@ -224,6 +225,15 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
         }
     });
     tx
+}
+
+pub fn prayers(link: &Link) {
+    let link = link.clone();
+    thread("awqat", move || {
+        if let Some(times) = crate::awqat::load() {
+            link.send(Msg::Prayers(times));
+        }
+    });
 }
 
 pub fn import_start(link: &Link) {

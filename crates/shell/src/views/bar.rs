@@ -78,7 +78,7 @@ pub fn draw(ui: &mut Ui, i: Island) {
         // Without words on it, it says them when pointed at.
         s.tip = match i {
             Island::Ai if st.cfg.ai.detail == Detail::Rings => Some(s.detail.clone()),
-            Island::ShowDesktop => Some(s.label.clone()),
+            Island::ShowDesktop | Island::Awqat => Some(s.label.clone()),
             _ => None,
         };
     }
@@ -140,6 +140,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::ShowDesktop => Some((super::settings::island_name(i).into(), Act::ShowDesktop)),
+        Island::Awqat => Some((crate::awqat::NAME.into(), Act::Toggle(What::Widget(i)))),
         Island::Status | Island::Apps | Island::Tray => None,
     }
 }
@@ -323,6 +324,19 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     }
     f.gap(10.0);
     match i {
+        Island::Awqat => {
+            f.icon(g::MOON, 16.0, c.accent);
+            f.gap(7.0);
+            if let Some(p) = crate::awqat::next(&st.prayers, st.now) {
+                f.text(p.name, 13.0, 600, c.text);
+                f.gap(7.0);
+                f.text(&st.clock(minutes(p.at)), 13.0, 500, c.text);
+                f.gap(9.0);
+                f.sized(&span(p.at - st.now), "58m", 12.5, 600, c.accent);
+            } else {
+                f.text("Awqat Salaat", 13.0, 600, c.text);
+            }
+        }
         Island::Memory => {
             let s = &st.stats;
             let v = if s.mem_total > 0 { s.mem_used as f32 / s.mem_total as f32 } else { 0.0 };

@@ -40,7 +40,13 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     }
     // At the end of the row, the button for the desktop goes to the corner, where Windows has its own. The rest stays in the middle.
     let corner = items.pop_if(|i| i.kind == Island::ShowDesktop).map(|i| Placed { kind: i.kind, x: (ctx.w - MARGIN - i.w).floor(), w: i.w });
-    let mut placed = row(&items, ctx.w, GAP);
+    // The first Awqat bubble sits at the left edge without shifting the centre group.
+    let left = items.first().filter(|i| i.kind == Island::Awqat).copied();
+    let centred = if left.is_some() { &items[1..] } else { &items[..] };
+    let mut placed = row(centred, ctx.w, GAP);
+    if left.is_some_and(|i| placed.first().is_some_and(|p| p.x < MARGIN + i.w + GAP)) {
+        placed = row(&items, ctx.w, GAP);
+    }
     let corner = corner.filter(|c| {
         let room = placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x);
         if !room {
@@ -49,6 +55,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         }
         room
     });
+    if let Some(i) = left.filter(|i| placed.first().is_none_or(|p| p.kind != i.kind)) {
+        placed.insert(0, Placed { kind: i.kind, x: MARGIN, w: i.w });
+    }
     if let Some((i, s)) = grown {
         // A panel stays over its island, and one from the side opens away from the pill.
         let at = order.iter().position(|o| *o == i).unwrap_or(mid);
@@ -58,6 +67,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             Ordering::Greater => 0.0,
         };
         placed = grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN);
+    }
+    if let Some(first) = placed.first_mut().filter(|p| p.kind == Island::Awqat && left.is_some()) {
+        first.x = MARGIN;
     }
     // Like everything next to a panel, it leaves when there is no room for both.
     placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
@@ -197,6 +209,21 @@ mod tests {
             assert_eq!(r.cx(), button.cx());
             assert_eq!(r.bottom(), ctx.h - MARGIN - bar::PILL_H - 10.0);
         }
+    }
+    #[test]
+    fn awqat_keeps_the_left_corner_and_other_islands_centred() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        let before = islands(&st, &sh, &mut ctx, None);
+        st.cfg.bar.order.insert(0, Island::Awqat);
+        st.cfg.bar.order.push(Island::ShowDesktop);
+        let v = islands(&st, &sh, &mut ctx, None);
+        assert_eq!(v[0].0, Island::Awqat);
+        assert_eq!(v[0].1.x, MARGIN);
+        assert_eq!(v[1..v.len() - 1], before);
+        let open = islands(&st, &sh, &mut ctx, Some((Island::Awqat, (300.0, 320.0))));
+        assert_eq!(open[0].1.x, MARGIN);
+        assert!(open.windows(2).all(|pair| pair[0].1.right() + GAP <= pair[1].1.x));
     }
     #[test]
     fn the_button_for_the_desktop_goes_to_the_corner() {
