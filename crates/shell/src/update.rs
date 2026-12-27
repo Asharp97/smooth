@@ -14,6 +14,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Threading::{CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS};
 
+/// Official releases provide news. This fork updates by merging and rebuilding from source.
+pub const SOURCE_GUIDE: Option<&str> = Some("https://github.com/Asharp97/smooth/blob/custom/UPDATING.md");
+
 /// What came of looking for a new version.
 pub enum Answer {
     Newest(Release),

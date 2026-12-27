@@ -511,6 +511,7 @@ All changes = Všechny změny
 Fetching the new version = Stahování nové verze
 Starting it = Spouštění
 Try again = Zkusit znovu
+How to update = Jak aktualizovat
 Update now = Aktualizovat
 looked at {} = zkontrolováno v {}
 See what is new = Zobrazit novinky

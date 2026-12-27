@@ -513,6 +513,7 @@ All changes = Tüm değişiklikler
 Fetching the new version = Yeni sürüm indiriliyor
 Starting it = Başlatılıyor
 Try again = Yeniden dene
+How to update = Nasıl güncellenir
 Update now = Şimdi güncelle
 looked at {} = son kontrol: {}
 See what is new = Yenilikleri gör

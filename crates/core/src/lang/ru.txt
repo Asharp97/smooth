@@ -510,6 +510,7 @@ All changes = Все изменения
 Fetching the new version = Загрузка новой версии
 Starting it = Запуск
 Try again = Повторить
+How to update = Как обновить
 Update now = Обновить сейчас
 looked at {} = проверено в {}
 See what is new = Что нового

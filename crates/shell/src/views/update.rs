@@ -111,7 +111,12 @@ pub fn draw(ui: &mut Ui) {
         foot.cut_right(6.0);
     };
     if newer {
-        last(if matches!(u.stage, Stage::Failed(_)) { tr("Try again") } else { tr("Update now") }, Kind::Primary, Act::Update);
+        let label = match (crate::update::SOURCE_GUIDE, &u.stage) {
+            (Some(_), _) => tr("How to update"),
+            (_, Stage::Failed(_)) => tr("Try again"),
+            _ => tr("Update now"),
+        };
+        last(label, Kind::Primary, Act::Update);
         last(tr("Not now"), Kind::Quiet, Act::Close);
     } else {
         last(tr("Close"), Kind::Normal, Act::Close);

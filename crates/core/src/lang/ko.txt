@@ -512,6 +512,7 @@ All changes = 모든 변경 사항
 Fetching the new version = 새 버전 다운로드 중
 Starting it = 실행 중
 Try again = 다시 시도
+How to update = 업데이트 방법
 Update now = 지금 업데이트
 looked at {} = 마지막 확인: {}
 See what is new = 새로운 기능 보기

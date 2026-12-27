@@ -511,6 +511,7 @@ All changes = Alle Änderungen
 Fetching the new version = Neue Version wird geladen
 Starting it = Wird gestartet
 Try again = Erneut versuchen
+How to update = Update-Anleitung
 Update now = Jetzt aktualisieren
 looked at {} = geprüft um {}
 See what is new = Neuigkeiten ansehen

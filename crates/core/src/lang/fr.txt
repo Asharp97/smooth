@@ -511,6 +511,7 @@ All changes = Voir les nouveautés
 Fetching the new version = Téléchargement de la mise à jour
 Starting it = Démarrage
 Try again = Réessayer
+How to update = Guide de mise à jour
 Update now = Mettre à jour
 looked at {} = vérifié à {}
 See what is new = Voir les nouveautés

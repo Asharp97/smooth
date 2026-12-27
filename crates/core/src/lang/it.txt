@@ -510,6 +510,7 @@ All changes = Tutte le modifiche
 Fetching the new version = Download nuova versione
 Starting it = Avvio in corso
 Try again = Riprova
+How to update = Come aggiornare
 Update now = Aggiorna ora
 looked at {} = controllato alle {}
 See what is new = Vedi novità

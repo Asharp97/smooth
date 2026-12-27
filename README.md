@@ -1,7 +1,9 @@
 <p align="center"><img src="docs/images/banner.webp" width="100%" alt="The bar over three wallpapers: its glass takes their colours while the pill shows music, a message and the volume"></p>
 <h1 align="center">Smooth</h1>
 <p align="center">A shell for Windows 11: a floating bar of glass islands, and one pill that grows into whatever you need.</p>
-<p align="center"><a href="https://github.com/fursonek/smooth/releases/latest">Download</a> · <a href="https://discord.gg/ypYdthMUR6">Discord</a> · <a href="CHANGELOG.md">What is new</a></p>
+<p align="center"><a href="UPDATING.md">Build and update this fork</a> · <a href="https://discord.gg/ypYdthMUR6">Discord</a> · <a href="CHANGELOG.md">What is new</a></p>
+
+This is Asharp97's `custom` branch. It adds Windows Start pin import, configurable middle-click closing, power menu choices, Chrome media tab selection and bulk tray pinning. See the [update guide](UPDATING.md) to keep these features when updating.
 
 ![Dark theme: quick settings, home panel and Start above the bar](docs/images/dark.jpg)
 
@@ -115,7 +117,7 @@ Replacing a part of the system is only acceptable if it can never leave you with
 
 ## Getting it
 
-Download `smooth.exe` from the [latest release](https://github.com/fursonek/smooth/releases/latest). It is one file:
+Build the [custom version](UPDATING.md). The official release executable lacks these customizations.
 
 ```
 smooth.exe --try        beside the Windows taskbar, no keys taken
@@ -131,9 +133,8 @@ Visual Studio C++ build tools, and run `cargo build --release`; the program is t
 
 Needs Windows 11 on x64. So far it has run on one build of Windows, 26300.
 
-**Updates** come from inside. When there is a new version, the pill says so; a click shows what is new, and *Update now* brings
-it. Smooth is back within a second or two, with the timer still running. If the new version does not start, the old one takes its place
-again. Nothing is installed without that click, and *Settings → About* has a switch to stop looking.
+**Updates** still appear in the pill. *How to update* opens the [fork instructions](UPDATING.md).
+Run `python update_smooth.py --push --run` from the custom checkout to merge, test, build, back up and restart.
 
 ## What it costs
 

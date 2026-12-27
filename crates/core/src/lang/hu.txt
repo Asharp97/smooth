@@ -511,6 +511,7 @@ All changes = Minden változás
 Fetching the new version = Az új verzió letöltése
 Starting it = Indítása
 Try again = Próbáld újra
+How to update = Frissítési útmutató
 Update now = Frissítés most
 looked at {} = ellenőrizve: {}
 See what is new = Nézd meg, mi az új

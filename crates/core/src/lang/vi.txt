@@ -514,6 +514,7 @@ All changes = Tất cả thay đổi
 Fetching the new version = Đang tải phiên bản mới
 Starting it = Đang khởi động
 Try again = Thử lại
+How to update = Cách cập nhật
 Update now = Cập nhật ngay bây giờ
 looked at {} = kiểm tra lúc {}
 See what is new = Xem có gì mới
