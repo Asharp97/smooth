@@ -119,7 +119,7 @@ pub fn media_owner<'a>(source: &str, windows: impl Iterator<Item = (&'a str, &'a
     by_exe.all(|id| id == first).then_some(first)
 }
 
-/// Something pinned to the Windows taskbar.
+/// Something pinned to the Windows taskbar or Start.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shortcut {
     pub id: String,
@@ -128,6 +128,48 @@ pub struct Shortcut {
     pub program: String,
     /// The file of the shortcut.
     pub file: String,
+}
+
+/// Windows 11's exported Start pins, in order. An unreadable shortcut or unsupported tile
+/// still counts towards the number skipped.
+pub struct StartLayout(Vec<Option<Shortcut>>);
+
+impl StartLayout {
+    pub fn parse(text: &str, link: impl Fn(&str) -> Option<Shortcut>) -> Option<Self> {
+        let layout: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
+        let pins = layout.get("pinnedList")?.as_array()?;
+        let read = |p: &serde_json::Value| {
+            let id = p.get("packagedAppId").or_else(|| p.get("desktopAppId")).and_then(|v| v.as_str());
+            if let Some(id) = id.filter(|id| !id.is_empty()) {
+                return Some(Shortcut { id: id.into(), ..Default::default() });
+            }
+            link(p.get("desktopAppLink")?.as_str()?)
+        };
+        Some(Self(pins.iter().map(read).collect()))
+    }
+
+    /// Append only new pins. Return the number Windows listed that we could not resolve.
+    pub fn merge(&self, pins: &mut Vec<String>, apps: &[(&str, &str)]) -> usize {
+        let mut skipped = 0;
+        for entry in &self.0 {
+            let Some(p) = entry else {
+                skipped += 1;
+                continue;
+            };
+            // Prefer the installed id so search, the bar and Start agree. Keep the actual
+            // shortcut when its arguments matter or there is no matching app.
+            let known = apps.iter().find(|a| !p.id.is_empty() && a.0.eq_ignore_ascii_case(&p.id));
+            let target = || apps.iter().find(|a| !p.program.is_empty() && a.1.eq_ignore_ascii_case(&p.program));
+            let (id, program) = known.or_else(target).copied().unwrap_or((&p.file, &p.program));
+            let pinned = |key: &str| !key.is_empty() && pins.iter().any(|old| old.eq_ignore_ascii_case(key));
+            if id.is_empty() {
+                skipped += 1;
+            } else if !pinned(id) && !pinned(&p.file) && !pinned(program) {
+                pins.push(id.into());
+            }
+        }
+        skipped
+    }
 }
 
 /// The pins, with those that cannot be started exchanged for the app they stand for. That is a helper pinned
@@ -171,6 +213,42 @@ mod tests {
     fn ids(t: &[Task]) -> String {
         t.iter().map(|t| t.id.as_str()).collect()
     }
+
+    #[test]
+    fn start_import_keeps_existing_pins_and_windows_order_without_duplicates() {
+        let text = r#"{"pinnedList":[
+            {"packagedAppId":"notes_x!App"}, {"desktopAppLink":"%APPDATA%\\Browser.lnk"},
+            {"desktopAppId":"Browser"}, {"desktopAppLink":"Profile.lnk"}, {"desktopAppId":"Mail"}
+        ]}"#;
+        let layout = StartLayout::parse(text, |p| match p {
+            r"%APPDATA%\Browser.lnk" => Some(Shortcut { program: r"C:\Browser.exe".into(), file: p.into(), ..Default::default() }),
+            "Profile.lnk" => Some(Shortcut { id: "Browser.Profile".into(), file: p.into(), ..Default::default() }),
+            _ => None,
+        })
+        .unwrap();
+        let apps = [("Mail", ""), ("Notes_x!App", ""), ("Browser", r"c:\browser.exe")];
+        let mut pins = s(&["My game", "Mail"]);
+        for _ in 0..2 {
+            assert_eq!(layout.merge(&mut pins, &apps), 0);
+            assert_eq!(pins, ["My game", "Mail", "Notes_x!App", "Browser", "Profile.lnk"]);
+        }
+        let mut by_path = s(&[r"C:\browser.exe", "Mail"]);
+        assert_eq!(layout.merge(&mut by_path, &apps), 0);
+        assert_eq!(by_path, [r"C:\browser.exe", "Mail", "Notes_x!App", "Profile.lnk"]);
+    }
+
+    #[test]
+    fn unusable_start_pins_do_not_replace_anything() {
+        for text in ["", "{}", r#"{"pinnedList":false}"#] {
+            assert!(StartLayout::parse(text, |_| None).is_none());
+        }
+        let text = "\u{feff}".to_string() + r#"{"pinnedList":[{"desktopAppId":"Gone"},{"desktopAppLink":"missing.lnk"},{"secondaryTile":{"packagedAppId":"Edge"}}]}"#;
+        let layout = StartLayout::parse(&text, |_| None).unwrap();
+        let mut pins = s(&["Keep"]);
+        assert_eq!(layout.merge(&mut pins, &[("Edge", "")]), 3);
+        assert_eq!(pins, ["Keep"]);
+    }
+
     #[test]
     fn steam_shortcuts_can_have_different_titles() {
         let id = "steam://rungameid/10";

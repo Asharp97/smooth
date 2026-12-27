@@ -1,9 +1,9 @@
-//! Installed apps, their icons, and what is pinned to the Windows taskbar.
+//! Installed apps, their icons, and what is pinned to the Windows taskbar and Start.
 use crate::image::{self, Pixels};
 use crate::util::{reg_bytes, reg_keys, reg_text, reg_u32, take};
 use crate::Post;
 use smooth_core::removal::{self, Entries, Entry, Remove};
-use smooth_core::tasks::Shortcut;
+use smooth_core::tasks::{Shortcut, StartLayout};
 use std::path::{Path, PathBuf};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -397,8 +397,12 @@ fn pin(list: &[u8]) -> Option<Shortcut> {
         }
         at += n;
     }
+    let i: IShellItem2 = unsafe { SHCreateItemFromIDList(list.as_ptr() as *const ITEMIDLIST) }.ok()?;
+    shortcut(i)
+}
+
+fn shortcut(i: IShellItem2) -> Option<Shortcut> {
     unsafe {
-        let i: IShellItem2 = SHCreateItemFromIDList(list.as_ptr() as *const ITEMIDLIST).ok()?;
         let target = prop(&i, &PKEY_Link_TargetParsingPath);
         let mut id = prop(&i, &PKEY_AppUserModel_ID);
         if id.is_empty() {
@@ -411,6 +415,52 @@ fn pin(list: &[u8]) -> Option<Shortcut> {
         let plain = prop(&i, &PKEY_Link_Arguments).is_empty();
         (!id.is_empty()).then_some(Shortcut { id, program: if plain { target } else { String::new() }, file })
     }
+}
+
+/// Ask Windows for the current user's Start layout only when they choose Import.
+pub fn start_layout() -> Option<StartLayout> {
+    use std::os::windows::{io::AsRawHandle, process::CommandExt};
+    use std::process::{Command, Stdio};
+    use windows::Win32::System::Threading::{WaitForSingleObject, CREATE_NO_WINDOW};
+
+    let powershell = known_dir(&FOLDERID_System)?.join(r"WindowsPowerShell\v1.0\powershell.exe");
+    let file = std::env::temp_dir().join(format!("smooth-start-{:?}.json", GUID::new().ok()?));
+    // Keep the path out of the command, including when the user's name contains quotes.
+    let mut child = Command::new(powershell)
+        .args(["-NoProfile", "-NonInteractive", "-Command", "Export-StartLayout -LiteralPath $env:SMOOTH_LAYOUT -ErrorAction Stop"])
+        .env("SMOOTH_LAYOUT", &file)
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    if unsafe { WaitForSingleObject(HANDLE(child.as_raw_handle()), 30_000) } != WAIT_OBJECT_0 {
+        let _ = child.kill();
+    }
+    let text = child.wait().ok().filter(|s| s.success()).and_then(|_| std::fs::read_to_string(&file).ok());
+    let _ = std::fs::remove_file(file);
+    StartLayout::parse(&text?, start_link)
+}
+
+fn start_link(path: &str) -> Option<Shortcut> {
+    // The export uses paths such as %ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\…
+    let file = match path.strip_prefix('%').and_then(|p| p.split_once('%')) {
+        Some((var, rest)) => std::env::var(var).ok()? + rest,
+        None => path.to_string(),
+    };
+    let path = Path::new(&file);
+    let ext = path.extension()?.to_str()?;
+    if file.get(1..3) != Some(":\\") || !(ext.eq_ignore_ascii_case("lnk") || ext.eq_ignore_ascii_case("url")) || !path.is_file() {
+        return None;
+    }
+    let mut pin = shortcut(unsafe { SHCreateItemFromParsingName(&HSTRING::from(&file), None) }.ok()?)?;
+    // A taskbar shortcut without its own app id goes by its executable. For Start, keep
+    // the shortcut itself when it passes arguments to that executable.
+    if pin.program.is_empty() && pin.id.contains(":\\") {
+        pin.id.clone_from(&pin.file);
+    }
+    Some(pin)
 }
 
 /// Recently used documents, newest first: name and full path.
@@ -558,6 +608,23 @@ pub fn watch(post: Post<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "needs a Windows 11 desktop session with Start"]
+    fn import_windows_start_pins() {
+        unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap() };
+        let installed = installed();
+        let apps: Vec<_> = installed.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+        let layout = start_layout().expect("Windows did not export a Start layout");
+        let mut pins = Vec::new();
+        let skipped = layout.merge(&mut pins, &apps);
+        let shortcuts = pins.iter().filter(|id| !apps.iter().any(|a| a.0 == *id)).count();
+        println!("{} pins including {shortcuts} shortcuts, {skipped} skipped", pins.len());
+        assert!(pins.iter().all(|id| item(id).is_ok()));
+        let first = pins.clone();
+        assert_eq!(layout.merge(&mut pins, &apps), skipped);
+        assert_eq!(pins, first);
+    }
+
     #[test]
     fn a_shortcut_with_arguments_does_not_own_the_program() {
         let a = |n: &str, t: &str| App { id: n.into(), name: n.into(), target: t.into(), ..Default::default() };

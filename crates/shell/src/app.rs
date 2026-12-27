@@ -1075,6 +1075,24 @@ impl App {
                 self.mend_pins();
                 self.windows();
             }
+            Msg::StartLayout(layout) => {
+                // The user may have changed their pins while Windows was exporting.
+                let result = if let Some(layout) = layout {
+                    let mut pins = st.start_pins().to_vec();
+                    let apps: Vec<_> = st.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+                    let skipped = layout.merge(&mut pins, &apps);
+                    let added = pins.len() - st.start_pins().len();
+                    if added > 0 {
+                        self.set(|c| c.bar.start_pins = Some(pins));
+                    }
+                    StartImport::Done { added, skipped }
+                } else {
+                    StartImport::Failed
+                };
+                self.st.start_import = result;
+                self.dirty |= topic::VIEW;
+                self.say(tr("Windows 11 Start pins"), &crate::views::settings::import_status(result));
+            }
             Msg::Name(exe, name) => {
                 st.names.insert(exe, name);
                 self.dirty |= topic::APPS | topic::STATS;

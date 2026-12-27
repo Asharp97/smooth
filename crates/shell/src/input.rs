@@ -461,12 +461,11 @@ impl App {
                         };
                         self.act(act, at);
                     }
-                    Button::Middle => match spot.act {
-                        Act::App(id) if slot == Slot::Bar(Island::Apps) && self.st.cfg.bar.middle_click_closes => self.act(Act::CloseApp(id), at),
-                        Act::App(id) => self.act(Act::NewWindow(id), at),
-                        Act::Window(w) => self.act(Act::CloseWindow(w), at),
-                        _ => {}
-                    },
+                    Button::Middle => {
+                        if let Some(act) = middle_click(slot, spot.act, self.st.cfg.bar.middle_click_closes) {
+                            self.act(act, at);
+                        }
+                    }
                 }
             }
             Grab::Press { slot, place, .. } => {
@@ -1289,6 +1288,16 @@ impl App {
     }
 }
 
+fn middle_click(slot: Slot, act: Act, closes: bool) -> Option<Act> {
+    match act {
+        // Task buttons appear on the bar and in its overflow. The pill can also open an app.
+        Act::App(id) if closes && matches!(slot, Slot::Bar(Island::Apps) | Slot::Pop) => Some(Act::CloseApp(id)),
+        Act::App(id) => Some(Act::NewWindow(id)),
+        Act::Window(w) => Some(Act::CloseWindow(w)),
+        _ => None,
+    }
+}
+
 fn first_tray<'a>(mut spots: impl Iterator<Item = (Place, &'a Act)>) -> Option<Place> {
     spots.find_map(|(p, a)| matches!(a, Act::Tray(_)).then_some(p))
 }
@@ -1325,6 +1334,18 @@ fn pointer_moved(origin: &mut Option<(i32, i32)>, at: (i32, i32)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn middle_click_closes_the_app_or_just_the_previewed_window() {
+        let app = || Act::App("notes".into());
+        for slot in [Slot::Bar(Island::Apps), Slot::Pop] {
+            assert!(matches!(middle_click(slot, app(), false), Some(Act::NewWindow(_))));
+            assert!(matches!(middle_click(slot, app(), true), Some(Act::CloseApp(id)) if id == "notes"));
+        }
+        assert!(matches!(middle_click(Slot::Pop, Act::Window(42), false), Some(Act::CloseWindow(42))));
+        assert!(matches!(middle_click(Slot::Bar(Island::Pill), app(), true), Some(Act::NewWindow(_))));
+        assert!(middle_click(Slot::Bar(Island::Apps), Act::Toggle(What::Start), true).is_none());
+    }
 
     #[test]
     fn win_b_skips_controls_and_hidden_icons() {

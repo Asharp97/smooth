@@ -132,6 +132,10 @@ fn player_target(st: &State, source: &str) -> Option<Act> {
     if source.is_empty() {
         return None;
     }
+    let chrome = smooth_platform::chrome::windows(source, &st.wins);
+    if !chrome.is_empty() {
+        return Some(Act::OpenChromeTrack(chrome));
+    }
     let windows = st.wins.iter().filter_map(|w| Some((st.owner.get(&w.hwnd)?.as_str(), w.aumid.as_str(), w.exe.as_str())));
     if let Some(id) = smooth_core::tasks::media_owner(source, windows) {
         return Some(Act::App(id.to_owned()));

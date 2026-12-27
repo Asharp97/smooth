@@ -48,6 +48,7 @@ pub enum Msg {
     AppsChanged,
     /// What is pinned to the Windows taskbar.
     Pins(Vec<smooth_core::tasks::Shortcut>),
+    StartLayout(Option<smooth_core::tasks::StartLayout>),
     Name(String, String),
     Recent(Vec<(String, String)>),
     Files(String, Vec<os::files::Hit>),
@@ -223,6 +224,11 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
         }
     });
     tx
+}
+
+pub fn import_start(link: &Link) {
+    let link = link.clone();
+    thread("start-pins", move || link.send(Msg::StartLayout(os::apps::start_layout())));
 }
 
 static APPS: AtomicU64 = AtomicU64::new(0);

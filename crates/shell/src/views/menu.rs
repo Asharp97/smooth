@@ -34,7 +34,6 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
     let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
     match m {
         Menu::App(id) => {
-            let t = st.tasks.iter().find(|t| t.id == *id);
             let windows = st.windows_on(id, monitor).len();
             let open = windows > 0;
             let game = id.starts_with("steam:");
@@ -53,7 +52,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 v.push(i(g::APPS, tr("All windows"), Act::Windows(id.clone())));
             }
             v.push(None);
-            v.push(if t.is_some_and(|t| t.pinned) { i(g::UNPIN, tr("Unpin from the bar"), Act::Unpin(id.clone())) } else { i(g::PIN, tr("Pin to the bar"), Act::Pin(id.clone())) });
+            v.extend(search::pin_actions(st, id).into_iter().map(|(glyph, label, act)| i(glyph, label, act)));
             v.push(if st.cfg.bar.icons.contains_key(id) { i(g::RESTART, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(g::PICTURE, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
             v.push(i(g::HIDE, tr("Hide from the bar"), Act::HideApp(id.clone())));
             if open {
@@ -113,14 +112,20 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             v.extend(smooth_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
             v
         }
-        Menu::Power => vec![
-            i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
-            i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),
-            i(g::SIGN_OUT, tr("Sign out"), Act::Session(Session::SignOut)),
-            None,
-            i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
-            i(g::POWER, tr("Shut down"), Act::Session(Session::ShutDown)),
-        ],
+        Menu::Power => {
+            let mut rows = vec![];
+            let mut first_group = true;
+            for (name, glyph, action) in search::power_commands(st) {
+                if first_group && matches!(action, Session::Restart | Session::ShutDown) {
+                    if !rows.is_empty() {
+                        rows.push(None);
+                    }
+                    first_group = false;
+                }
+                rows.push(i(glyph, tr(name), Act::Session(action)));
+            }
+            rows
+        }
         Menu::Tray(pid, key) => {
             let (glyph, label) = if st.cfg.bar.tray_pins.contains(key) { (g::UNPIN, tr("Unpin from the bar")) } else { (g::PIN, tr("Pin to the bar")) };
             let mut rows = vec![i(glyph, label, super::quick::toggle_pin(key.clone()))];
@@ -189,5 +194,37 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
         }
         q.cut_left(12.0);
         ui.text(&i.label, q, 13.0, 400, col);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn power_menu_only_separates_nonempty_groups() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        for mask in 0u32..64 {
+            st.cfg.power =
+                smooth_core::config::Power { lock: mask & 1 != 0, sleep: mask & 2 != 0, hibernate: mask & 4 != 0, sign_out: mask & 8 != 0, restart: mask & 16 != 0, shut_down: mask & 32 != 0 };
+            let rows = items(&st, st.main, &Menu::Power);
+            assert_eq!(st.cfg.power.any(), !rows.is_empty());
+            assert_eq!(rows.iter().flatten().count(), mask.count_ones() as usize);
+            assert_eq!(rows.iter().position(Option::is_none), (mask & 15 != 0 && mask & 48 != 0).then_some((mask & 15).count_ones() as usize));
+        }
+    }
+    #[test]
+    fn the_bar_and_start_offer_the_same_independent_pin_actions() {
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        st.taskbar_pins = vec!["Mail".into()];
+        for menu in [Menu::App("Mail".into()), Menu::StartApp("Mail".into())] {
+            for (pins, add) in [(None, false), (Some(vec![]), true), (Some(vec!["Mail".into()]), false)] {
+                st.cfg.bar.start_pins = pins;
+                let actions = items(&st, st.main, &menu);
+                assert!(actions.iter().flatten().any(|i| matches!(&i.act, Act::StartPin(id, on) if id == "Mail" && *on == add)));
+                assert!(actions.iter().flatten().any(|i| matches!(&i.act, Act::Unpin(id) if id == "Mail")));
+            }
+        }
     }
 }

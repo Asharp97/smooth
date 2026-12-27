@@ -46,8 +46,10 @@ closer look and draw on it. If you do nothing, it goes away by itself, and is in
 ![The clipboard list and a screenshot in the pill](docs/images/clipboard.jpg)
 
 **Start and search** open with the Windows key: apps, Steam games, settings, files, sums, a few words with a meaning
-of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. A right click on an app pins it, runs it as administrator, shows where
-its file is, or uninstalls it.
+of their own (`timer 10`, `yt lo-fi`, `gh rust`), and the web. Right-click an app on the bar, in Start or in search to pin it
+to Start or unpin it. Start follows the bar until you change its pins. From *Settings → Start and search*, choose *Import*
+beside *Windows 11 Start pins* to add apps in Windows order. Smooth keeps your existing pins, skips duplicates and leaves
+Windows Start unchanged. The menu in Start also lets you run an app as administrator, find its file or uninstall it.
 
 **Alt+Tab** shows live windows. Type to filter, press a number to jump, Delete to close.
 
@@ -81,7 +83,7 @@ or another language is [a small change](CONTRIBUTING.md#languages).
 | <kbd>Win</kbd>+<kbd>B</kbd> | focus the first notification-area icon in quick settings. Use the arrows to choose one and <kbd>Shift</kbd>+<kbd>F10</kbd> or the Menu key to open its menu |
 | <kbd>Win</kbd>+<kbd>V</kbd> | what you copied; <kbd>Ctrl</kbd>+<kbd>Enter</kbd> copies it without pasting, <kbd>Ctrl</kbd>+<kbd>P</kbd> keeps it, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> shows only pictures, texts or files |
 | <kbd>Alt</kbd>+<kbd>Tab</kbd> | windows |
-| middle click on an app | new window by default. Turn on *Settings → Bar → Apps → Middle-click to close an app* to close all its windows instead |
+| middle click on an app on the bar or in overflow | close all its windows. Turn off *Settings → Bar → Apps → Middle-click to close an app* to open a new window instead. Middle-click a preview to close just that window |
 | drag a window's preview | move the window there, also to another screen; <kbd>Esc</kbd> puts it back |
 | right click | menu; <kbd>Shift</kbd>+right click on a notification-area icon to pin it, unpin it or end its program |
 
@@ -97,7 +99,8 @@ Turn on *Settings → Bar → Islands → Show desktop* for a button in the corn
 Click it to show the desktop and click again to bring your windows back. Drag it along the bar to move it.
 
 To keep a notification-area icon on the bar, open quick settings and choose *Pin icons* beside *In the background*.
-You can also use *Settings → Bar → Tray icons*. Pinned icons appear together while their apps are running.
+You can also use *Settings → Bar → Tray icons*. Choose *Pin all* or *Hide all* for the icons currently listed,
+or adjust individual switches. Smooth remembers pins for apps that are closed.
 Drag the group to move it. When space runs out, select the count to see the rest in quick settings.
 
 ## Your taskbar always comes back

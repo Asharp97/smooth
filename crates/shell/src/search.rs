@@ -56,6 +56,15 @@ pub fn place(st: &State, id: &str) -> Option<(char, &'static str, Act)> {
     };
     Some((g::FOLDER, tr("Open file location"), act))
 }
+/// The same choices on the bar, in Start and beside a search result.
+pub fn pin_actions(st: &State, id: &str) -> [(char, &'static str, Act); 2] {
+    let start = st.start_pins().iter().any(|p| p == id);
+    let bar = st.pins().iter().any(|p| p == id);
+    [
+        if start { (g::UNPIN, tr("Unpin from Start"), Act::StartPin(id.into(), false)) } else { (g::PIN, tr("Pin to Start"), Act::StartPin(id.into(), true)) },
+        if bar { (g::UNPIN, tr("Unpin from the bar"), Act::Unpin(id.into())) } else { (g::PIN, tr("Pin to the bar"), Act::Pin(id.into())) },
+    ]
+}
 /// What else can be done with an app: to run it, to have it at hand, to be rid of it.
 pub fn with_app(st: &State, id: &str) -> [Vec<(char, &'static str, Act)>; 3] {
     let mut run = vec![];
@@ -66,11 +75,6 @@ pub fn with_app(st: &State, id: &str) -> [Vec<(char, &'static str, Act)>; 3] {
     if let Some((family, _)) = id.split_once('!') {
         run.push((g::SETTINGS, tr("App settings"), Act::Url(format!("ms-settings:appsfeatures-app?{family}"))));
     }
-    let mut v = vec![];
-    let start = crate::views::start::pinned(st).iter().any(|p| p == id);
-    v.push(if start { (g::UNPIN, tr("Unpin from Start"), Act::StartPin(id.into(), false)) } else { (g::PIN, tr("Pin to Start"), Act::StartPin(id.into(), true)) });
-    let bar = st.pins().iter().any(|p| p == id);
-    v.push(if bar { (g::UNPIN, tr("Unpin from the bar"), Act::Unpin(id.into())) } else { (g::PIN, tr("Pin to the bar"), Act::Pin(id.into())) });
     let gone = match st.app(id).map_or(&Remove::No, |a| &a.remove) {
         Remove::No => vec![],
         // Steam asks by itself, and the list of Windows has a button of its own.
@@ -78,7 +82,7 @@ pub fn with_app(st: &State, id: &str) -> [Vec<(char, &'static str, Act)>; 3] {
         Remove::List => vec![(g::DELETE, tr("Uninstall…"), Act::Url("ms-settings:appsfeatures".into()))],
         Remove::Package(_) | Remove::Entry(_) => vec![(g::DELETE, tr("Uninstall…"), Act::Open(What::Menu(Menu::Uninstall(id.into()))))],
     };
-    [run, v, gone]
+    [run, pin_actions(st, id).into(), gone]
 }
 /// After something was pinned or unpinned, with the results still on the screen.
 pub fn pins_changed(st: &mut State) {
@@ -92,6 +96,21 @@ pub fn file_hit(f: &smooth_platform::files::Hit) -> Hit {
     let mut h = hit(&f.name, &dir, IconRef::File(f.path.clone()), if f.folder { tr("Folder") } else { tr("File") }, Act::Url(f.path.clone()), 60);
     h.more = vec![(g::FOLDER, tr("Show in folder"), Act::Reveal(f.path.clone())), (g::COPY, tr("Copy the path"), Act::Copy(f.path.clone()))];
     h
+}
+
+/// Visible session actions in power menu order, also available from Start search.
+pub fn power_commands(st: &State) -> impl Iterator<Item = (&'static str, char, Session)> {
+    let p = &st.cfg.power;
+    [
+        (p.lock, "Lock", g::LOCK, Session::Lock),
+        (p.sleep, "Sleep", g::MOON, Session::Sleep),
+        (p.hibernate, "Hibernate", g::DISK, Session::Hibernate),
+        (p.sign_out, "Sign out", g::SIGN_OUT, Session::SignOut),
+        (p.restart, "Restart", g::RESTART, Session::Restart),
+        (p.shut_down, "Shut down", g::POWER, Session::ShutDown),
+    ]
+    .into_iter()
+    .filter_map(|(show, name, glyph, action)| show.then_some((name, glyph, action)))
 }
 
 /// Everything that can be answered at once. Files arrive later, from `file_hit`.
@@ -119,13 +138,8 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(app_hit(st, &a.id, s + known));
         }
     }
-    let commands: [(&'static str, char, Act); 13] = [
+    let commands = [
         ("Settings", g::SETTINGS, Act::Open(What::Settings(Page::General))),
-        ("Lock", g::LOCK, Act::Session(Session::Lock)),
-        ("Sleep", g::MOON, Act::Session(Session::Sleep)),
-        ("Restart", g::RESTART, Act::Session(Session::Restart)),
-        ("Shut down", g::POWER, Act::Session(Session::ShutDown)),
-        ("Sign out", g::SIGN_OUT, Act::Session(Session::SignOut)),
         ("Focus", g::FOCUS, Act::Focus),
         ("Quick settings", g::SETTINGS, Act::Open(What::Quick(Quick::Main))),
         ("Screenshot", g::PICTURE, Act::Url("ms-screenclip:".into())),
@@ -134,7 +148,8 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         ("Task Manager", g::SPEED, Act::Url("taskmgr.exe".into())),
         ("Weather", g::SUN, Act::Open(What::Weather)),
     ];
-    for (name, glyph, act) in commands {
+    let power = power_commands(st).map(|(name, glyph, action)| (name, glyph, Act::Session(action)));
+    for (name, glyph, act) in commands.into_iter().chain(power) {
         if name == "Weather" && st.weather.is_none() {
             continue;
         }
@@ -184,6 +199,14 @@ mod tests {
         let mut st = State::new(Default::default(), look);
         st.apps = ["Notepad", "Notion", "Steam", "Calculator"].iter().map(|n| smooth_platform::apps::App { id: n.to_lowercase(), name: n.to_string(), ..Default::default() }).collect();
         st
+    }
+    #[test]
+    fn power_commands_follow_visibility_in_search() {
+        let mut st = state();
+        st.cfg.power.lock = false;
+        st.cfg.power.hibernate = true;
+        assert!(!results(&st, "lock").iter().any(|h| matches!(h.act, Act::Session(Session::Lock))));
+        assert!(results(&st, "hibernate").iter().any(|h| matches!(h.act, Act::Session(Session::Hibernate))));
     }
     #[test]
     fn the_obvious_answer_comes_first() {

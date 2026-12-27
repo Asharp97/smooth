@@ -195,6 +195,16 @@ pub fn island_name(i: Island) -> &'static str {
     }
 }
 
+pub fn import_status(status: StartImport) -> String {
+    match status {
+        StartImport::Idle => tr("Add apps from Windows Start and keep your current pins").into(),
+        StartImport::Reading => tr("Reading pins from Windows…").into(),
+        StartImport::Done { added: 0, skipped: 0 } => tr("No new apps to pin").into(),
+        StartImport::Done { added, skipped } => tr("Added {added} to Start · Skipped {skipped}").replace("{added}", &added.to_string()).replace("{skipped}", &skipped.to_string()),
+        StartImport::Failed => tr("Couldn’t read Windows Start pins. Try again.").into(),
+    }
+}
+
 fn rows(l: &mut List, p: Page) {
     let st = l.ui.st;
     let cfg = &st.cfg;
@@ -306,8 +316,22 @@ fn rows(l: &mut List, p: Page) {
             );
             l.toggle(tr("Find files"), tr("Uses the index Windows already keeps"), cfg.search.files, |c| c.search.files ^= true);
             l.section(tr("Start"));
+            l.button(tr("Pin apps to Start"), tr("Right-click an app in Start, in search or on the bar"), tr("Open Start"), Act::Open(What::Start));
+            let status = import_status(st.start_import);
+            if st.start_import == StartImport::Reading {
+                l.row(tr("Windows 11 Start pins"), &status, 0.0);
+            } else {
+                l.button(tr("Windows 11 Start pins"), &status, tr("Import"), Act::ImportStart);
+            }
             l.toggle(tr("Show recent files"), "", cfg.search.recent, |c| c.search.recent ^= true);
             l.toggle(tr("Show all apps"), tr("Without them only the pinned ones; search still finds everything"), cfg.search.all_apps, |c| c.search.all_apps ^= true);
+            l.section(tr("Power"));
+            l.toggle(tr("Lock"), "", cfg.power.lock, |c| c.power.lock ^= true);
+            l.toggle(tr("Sleep"), "", cfg.power.sleep, |c| c.power.sleep ^= true);
+            l.toggle(tr("Hibernate"), "", cfg.power.hibernate, |c| c.power.hibernate ^= true);
+            l.toggle(tr("Sign out"), "", cfg.power.sign_out, |c| c.power.sign_out ^= true);
+            l.toggle(tr("Restart"), "", cfg.power.restart, |c| c.power.restart ^= true);
+            l.toggle(tr("Shut down"), "", cfg.power.shut_down, |c| c.power.shut_down ^= true);
             l.section(tr("Good to know"));
             l.note(tr("Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there."));
         }

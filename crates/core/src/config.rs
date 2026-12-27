@@ -138,6 +138,7 @@ pub struct Config {
     pub home: Home,
     pub weather: WeatherCfg,
     pub search: SearchCfg,
+    pub power: Power,
     pub alerts: Alerts,
     pub games: Games,
     pub feeds: Feeds,
@@ -258,6 +259,27 @@ pub struct SearchCfg {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Power {
+    pub lock: bool,
+    pub sleep: bool,
+    pub hibernate: bool,
+    pub sign_out: bool,
+    pub restart: bool,
+    pub shut_down: bool,
+}
+impl Default for Power {
+    fn default() -> Self {
+        Self { lock: true, sleep: true, hibernate: false, sign_out: true, restart: true, shut_down: true }
+    }
+}
+impl Power {
+    pub fn any(&self) -> bool {
+        self.lock || self.sleep || self.hibernate || self.sign_out || self.restart || self.shut_down
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Alerts {
     pub do_not_disturb: bool,
     pub in_pill: bool,
@@ -348,7 +370,7 @@ impl Default for Bar {
             reserve_space: true,
             icon_size: 26.0,
             magnify: true,
-            middle_click_closes: false,
+            middle_click_closes: true,
             labels: true,
             disk: DiskShows::Free,
             pins: None,
@@ -431,6 +453,7 @@ impl Config {
             home: section(&t, "home"),
             weather: section(&t, "weather"),
             search: section(&t, "search"),
+            power: section(&t, "power"),
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
             feeds: section(&t, "feeds"),
@@ -481,13 +504,22 @@ impl Config {
 mod tests {
     use super::*;
     #[test]
-    fn middle_click_keeps_the_old_default_and_remembers_the_choice() {
+    fn middle_click_closes_by_default_and_remembers_the_choice() {
         let mut c = Config::parse("[bar]\nmagnify = false");
-        assert!(!c.bar.middle_click_closes);
-        c.bar.middle_click_closes = true;
+        assert!(c.bar.middle_click_closes);
+        c.bar.middle_click_closes = false;
         let saved = Config::parse(&toml::to_string_pretty(&c).unwrap());
-        assert!(saved.bar.middle_click_closes);
+        assert!(!saved.bar.middle_click_closes);
         assert!(!saved.bar.magnify);
+    }
+
+    #[test]
+    fn power_choices_survive_partial_and_saved_settings() {
+        let mut c = Config::parse("[power]\nlock = false\nhibernate = true");
+        assert!(!c.power.lock && c.power.hibernate && c.power.sleep);
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+        c.power = Power::default();
+        assert!(c.power.lock && !c.power.hibernate);
     }
 
     #[test]
@@ -496,6 +528,7 @@ mod tests {
         c.bar.icons.insert("app".into(), "C:\\x.png".into());
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
+        c.bar.start_pins = Some(vec!["b".into(), r"C:\Start\My app.lnk".into()]);
         assert!(!Config::parse("[bar]\nall_screens = false").bar.floating_panels);
         c.bar.floating_panels = true;
         assert!(!c.bar.order.contains(&Island::ShowDesktop));

@@ -80,12 +80,19 @@ impl App {
                 self.set(|c| c.bar.pins = Some(v));
             }
             Act::StartPin(id, on) => {
-                let mut v = crate::views::start::pinned(&self.st);
+                let mut v = self.st.start_pins().to_vec();
                 v.retain(|p| *p != id);
                 if on {
                     v.push(id);
                 }
                 self.set(|c| c.bar.start_pins = Some(v));
+            }
+            Act::ImportStart => {
+                if self.st.start_import != StartImport::Reading {
+                    self.st.start_import = StartImport::Reading;
+                    self.dirty |= topic::VIEW;
+                    jobs::import_start(&self.link);
+                }
             }
             Act::Uninstall(id) => {
                 self.expect();
@@ -139,6 +146,12 @@ impl App {
                 self.after(Tick::Windows, 200);
             }
 
+            Act::OpenChromeTrack(windows) => {
+                let Some(track) = &self.st.track else { return };
+                let (title, playing) = (track.title.clone(), track.playing);
+                self.close(false);
+                util::thread("chrome-tab", move || smooth_platform::chrome::open(&windows, &title, playing));
+            }
             Act::Media(c) => {
                 if c == media::Cmd::Toggle {
                     // Do not wait for the player to answer.
@@ -263,7 +276,11 @@ impl App {
                 self.save();
                 match s {
                     Session::Lock => util::session::lock(),
-                    Session::Sleep => util::session::sleep(),
+                    Session::Sleep | Session::Hibernate => {
+                        if !util::session::suspend(s == Session::Hibernate) {
+                            self.say(tr("Windows did not allow it"), tr("Hibernate"));
+                        }
+                    }
                     Session::SignOut => util::session::sign_out(),
                     Session::Restart => util::session::restart(),
                     Session::ShutDown => util::session::shut_down(),

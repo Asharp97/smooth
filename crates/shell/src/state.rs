@@ -132,6 +132,7 @@ pub enum Slide {
 pub enum Session {
     Lock,
     Sleep,
+    Hibernate,
     SignOut,
     Restart,
     ShutDown,
@@ -163,6 +164,7 @@ pub enum Act {
     Pin(String),
     Unpin(String),
     StartPin(String, bool),
+    ImportStart,
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -174,6 +176,7 @@ pub enum Act {
     ShowDesktop,
     CloseWindow(isize),
     Media(os::media::Cmd),
+    OpenChromeTrack(Vec<isize>),
     Timer(i64),
     Focus,
     TimerPause,
@@ -345,6 +348,14 @@ pub enum Pill {
     Idle,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum StartImport {
+    Idle,
+    Reading,
+    Done { added: usize, skipped: usize },
+    Failed,
+}
+
 pub struct State {
     pub cfg: Config,
     pub look: os::util::SystemLook,
@@ -365,6 +376,7 @@ pub struct State {
     pub tasks: Vec<Task>,
     pub order: Vec<String>,
     pub taskbar_pins: Vec<String>,
+    pub start_import: StartImport,
     /// The same pins as Windows keeps them.
     pub shortcuts: Vec<smooth_core::tasks::Shortcut>,
     pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
@@ -457,6 +469,7 @@ impl State {
             tasks: vec![],
             order: vec![],
             taskbar_pins: vec![],
+            start_import: StartImport::Idle,
             shortcuts: vec![],
             icons: Default::default(),
             wanted: Default::default(),
@@ -590,6 +603,10 @@ impl State {
         } else {
             own
         }
+    }
+    /// Start follows the bar until the first change to its own pins.
+    pub fn start_pins(&self) -> &[String] {
+        self.cfg.bar.start_pins.as_deref().unwrap_or_else(|| self.pins())
     }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();

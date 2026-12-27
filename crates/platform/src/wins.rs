@@ -660,6 +660,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn close_lets_the_target_window_handle_the_request() {
+        unsafe {
+            let w = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("close test"), WS_OVERLAPPEDWINDOW, 0, 0, 10, 10, None, None, None, None).unwrap();
+            close(id(w));
+            let mut msg = MSG::default();
+            assert!(PeekMessageW(&mut msg, Some(w), WM_SYSCOMMAND, WM_SYSCOMMAND, PM_REMOVE).as_bool());
+            assert_eq!(msg.wParam.0, SC_CLOSE as usize);
+            DispatchMessageW(&msg);
+            assert!(!IsWindow(Some(w)).as_bool());
+        }
+    }
+
+    #[test]
     fn a_window_shows_the_icon_it_was_given() {
         unsafe {
             let w = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("icon"), WS_POPUP, 0, 0, 10, 10, None, None, None, None).unwrap();
